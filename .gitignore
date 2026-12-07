@@ -139,3 +139,4 @@ local.properties
 patches/build/
 Spotify-432Hz-*.mpp
 *.idsig
+signing/
