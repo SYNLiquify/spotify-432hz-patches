@@ -1,10 +1,10 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "patches": [
     {
       "name": "Play at 432 Hz",
-      "description": "Detunes playback to A4 = 432 Hz (about -32 cents) by setting the pitch of Spotify's playback track. Tempo and speed are not changed.",
+      "description": "Detunes playback to A4 = 432 Hz (about -32 cents) by setting the pitch of Spotify's Java playback track. Tempo and speed are not changed. Only works when Spotify uses its Java AudioTrack renderer; on devices where Spotify plays through the native AAudio/Oboe renderer (Android 13+, and Spotify 9.1.86 on Android 17) this patch has no effect - install the ready-made 432 Hz APK from the same release instead.",
       "default": false,
       "category": null,
       "compatiblePackages": [

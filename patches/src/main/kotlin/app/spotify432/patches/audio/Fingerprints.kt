@@ -18,6 +18,17 @@ import com.android.tools.smali.dexlib2.Opcode
  * matches `checkUnderrun`, `destroyAudioTrack` and `stopPlaybackAtTrackEnd`, which all read
  * `mAudioTrack` too, and the patcher would insert the pitch into whichever comes first.
  */
+/**
+ * Matches `AudioDriver.<clinit>`, used only as a diagnostic: it proves whether the class is
+ * loaded at all. Spotify's native AAudio renderer never uses the Java AudioTrack path.
+ */
+object AudioDriverStaticInitFingerprint : Fingerprint(
+    name = "<clinit>",
+    definingClass = "Lcom/spotify/playbacknative/AudioDriver;",
+    returnType = "V",
+    parameters = emptyList()
+)
+
 object AudioDriverCreateAudioTrackFingerprint : Fingerprint(
     definingClass = "Lcom/spotify/playbacknative/AudioDriver;",
     accessFlags = listOf(AccessFlags.PRIVATE),
