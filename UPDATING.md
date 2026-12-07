@@ -17,6 +17,7 @@ APK after the patcher runs.
 | --- | --- | --- |
 | `AudioDriverCreateAudioTrackFingerprint` (`PlayAt432HzPatch`) | yes | the obfuscator renames `createAudioTrack`, changes its signature or the `AudioRenderer.dispatchOnAudioTrackCreated` call. The patch then fails to match and Morphe reports the patch as failed. |
 | `AudioDriverStaticInitFingerprint` (diagnostic only) | yes | same class gets renamed. |
+| `SpotifyMainActivityOnResumeFingerprint` (adds the 432/440 toggle button) | yes | `SpotifyMainActivity.onResume()` gets renamed (the class is usually obfuscated into `com.spotify.music`), or the activity stops hosting the UI. Without it the APK still plays 432 Hz, it just has no toggle button. |
 | `COMPATIBILITY_SPOTIFY.targets` in `Constants.kt` | yes | always: it lists `9.1.86.2432`, so Morphe refuses any other version. |
 | `native/aaudio432.c` | no* | *if Spotify changes its native audio engine, e.g. stops using Oboe/AAudio or renames `liborbit-jni-spotify.so`, or if a future Android removes `AAudioStream_setPlaybackParameters`. The hook logs `Oboe resolved AAudioStreamBuilder_openStream -> hooked` when it still works, and stays silent if it no longer matches. |
 | APK signatures / keystore | no | re-sign every build with `signing/spotify432.jks` (gitignored, alias `spotify432`, store and key password `android`) so the new build updates over the old one without wiping app data. |
@@ -57,6 +58,18 @@ APK after the patcher runs.
    `stream reports pitch=0.9818182 speed=1.000`, and no `HF underrun` in `logcat`.
 8. Publish a release tagged `v<v>` with `patches-<v>.mpp`, `patches-bundle.json`,
    `patches-list.json` and the APK.
+
+## The 432/440 toggle
+
+The patched APK shows a small `A4 432` / `A4 440` button in the top-left corner of the player
+(16 dp from the left, 100 dp from the top). Tapping it retunes the stream that is playing
+right now through `libaaudio432.so` (JNI `setPitchNative`) — no restart, no re-pause — and
+flips the label. The choice is stored as a marker file,
+`Android/data/com.spotify.music/files/a4_440` (`createNewFile` = 440 Hz, deleted = 432 Hz),
+so the next launch starts in the same mode. `AudioDriver`'s static initializer calls
+`Audio432Hz.loadState()` at startup, which reads the marker before the first stream opens.
+
+`libaaudio432.so` is `arm64-v8a` only, so the toggle and the pitch hook need a 64-bit device.
 
 ## Notes
 

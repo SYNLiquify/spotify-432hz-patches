@@ -19,6 +19,19 @@ import com.android.tools.smali.dexlib2.Opcode
  * `mAudioTrack` too, and the patcher would insert the pitch into whichever comes first.
  */
 /**
+ * Matches `SpotifyMainActivity.onResume`, where the 432/440 toggle button is installed.
+ *
+ * onResume rather than onCreate: the activity's content view is guaranteed to be inflated by
+ * then, and the helper is idempotent, so re-installing on every resume is a no-op.
+ */
+object SpotifyMainActivityOnResumeFingerprint : Fingerprint(
+    name = "onResume",
+    definingClass = "Lcom/spotify/music/SpotifyMainActivity;",
+    returnType = "V",
+    parameters = emptyList()
+)
+
+/**
  * Matches `AudioDriver.<clinit>`, used only as a diagnostic: it proves whether the class is
  * loaded at all. Spotify's native AAudio renderer never uses the Java AudioTrack path.
  */

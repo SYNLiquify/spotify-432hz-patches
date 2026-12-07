@@ -20,7 +20,9 @@ val playAt432HzPatch = patch(
         "Spotify's Java playback track. Tempo and speed are not changed. Only works when Spotify " +
         "uses its Java AudioTrack renderer; on devices where Spotify plays through the native " +
         "AAudio/Oboe renderer (Android 13+, and Spotify 9.1.86 on Android 17) this patch has no " +
-        "effect - install the ready-made 432 Hz APK from the same release instead.",
+        "effect - install the ready-made 432 Hz APK from the same release instead. The " +
+        "repackaged APK also adds an in-player A4 432 / A4 440 toggle button that retunes the " +
+        "playing stream immediately and remembers the choice across restarts.",
     default = false
 ) {
     compatibleWith(COMPATIBILITY_SPOTIFY)
@@ -29,6 +31,12 @@ val playAt432HzPatch = patch(
     extendWith("audio432hz.mpe")
 
     execute {
+        // In-player toggle: installs the "A4 432 / A4 440" button on the player screen.
+        SpotifyMainActivityOnResumeFingerprint.method.addInstructions(
+            0,
+            "invoke-static {p0}, Lapp/spotify432/PitchToggle;->install(Landroid/app/Activity;)V"
+        )
+
         // Diagnostic: log once when AudioDriver is loaded at all. Spotify on AAudio never
         // creates the Java AudioTrack this class wraps, so this line is expected to be absent.
         AudioDriverStaticInitFingerprint.method.addInstructions(

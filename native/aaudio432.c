@@ -12,6 +12,7 @@
 
 #define _GNU_SOURCE
 #include <android/log.h>
+#include <jni.h>
 #include <dlfcn.h>
 #include <elf.h>
 #include <link.h>
@@ -50,6 +51,10 @@ typedef int32_t (*set_capacity_fn)(void *builder, int32_t frames);
 typedef int32_t (*set_buffer_size_fn)(AAudioStream *stream, int32_t frames);
 typedef int32_t (*get_perf_mode_fn)(AAudioStream *stream);
 typedef void *(*dlsym_fn)(void *handle, const char *symbol);
+
+/* Current target pitch, flipped by the in-player toggle through JNI. */
+static volatile float g_pitch = PITCH_432;
+static AAudioStream *volatile g_stream;
 
 static open_stream_fn real_open_stream;
 static set_playback_params_fn real_set_params;
@@ -105,9 +110,11 @@ static int32_t hook_open_stream(void *builder, AAudioStream **stream) {
     }
     if (real_set_params == NULL) return result;
 
+    g_stream = *stream;
+
     AAudioPlaybackParameters params;
     memset(&params, 0, sizeof(params));
-    params.pitch = PITCH_432;
+    params.pitch = g_pitch;
     params.speed = 1.0f;
 
     int32_t rc = real_set_params(*stream, &params);
@@ -328,4 +335,33 @@ __attribute__((constructor)) static void aaudio432_init(void) {
     if (pthread_create(&thread, NULL, watch_modules, NULL) == 0) {
         pthread_detach(thread);
     }
+}
+
+/* Called from the app's toggle button: retunes the stream that is playing right now. */
+JNIEXPORT void JNICALL
+Java_app_spotify432_Audio432Hz_setPitchNative(JNIEnv *env, jclass clazz, jfloat pitch) {
+    (void)env;
+    (void)clazz;
+
+    if (!(pitch > 0.5f && pitch < 2.0f)) {
+        LOGE("ignoring out-of-range pitch %.4f", (double)pitch);
+        return;
+    }
+
+    g_pitch = pitch;
+    LOGI("pitch toggled to %.7f (A4 %s)", (double)pitch, pitch < 1.0f ? "432" : "440");
+
+    AAudioStream *stream = g_stream;
+    if (stream == NULL || real_set_params == NULL) {
+        LOGI("no live stream yet; next stream will use %.7f", (double)pitch);
+        return;
+    }
+
+    AAudioPlaybackParameters params;
+    memset(&params, 0, sizeof(params));
+    params.pitch = pitch;
+    params.speed = 1.0f;
+
+    int32_t rc = real_set_params(stream, &params);
+    LOGI("live stream pitch -> %.7f, rc=%d", (double)pitch, rc);
 }
