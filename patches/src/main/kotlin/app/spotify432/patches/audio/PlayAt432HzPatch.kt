@@ -2,6 +2,8 @@ package app.spotify432.patches.audio
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceFile
+import app.spotify432.patches.shared.Constants
 import app.spotify432.patches.shared.Constants.COMPATIBILITY_SPOTIFY
 
 /**
@@ -16,13 +18,12 @@ import app.spotify432.patches.shared.Constants.COMPATIBILITY_SPOTIFY
 @Suppress("unused")
 val playAt432HzPatch = patch(
     name = "Play at 432 Hz",
-    description = "Detunes playback to A4 = 432 Hz (about -32 cents) by setting the pitch of " +
-        "Spotify's Java playback track. Tempo and speed are not changed. Only works when Spotify " +
-        "uses its Java AudioTrack renderer; on devices where Spotify plays through the native " +
-        "AAudio/Oboe renderer (Android 13+, and Spotify 9.1.86 on Android 17) this patch has no " +
-        "effect - install the ready-made 432 Hz APK from the same release instead. The " +
-        "repackaged APK also adds an in-player A4 432 / A4 440 toggle button that retunes the " +
-        "playing stream immediately and remembers the choice across restarts.",
+    description = "Detunes playback to A4 = 432 Hz (about -32 cents) without changing tempo. " +
+        "Adds a small 432 / 440 toggle to the now-playing screen that retunes the playing " +
+        "stream immediately and remembers the choice across restarts. Retuning goes through a " +
+        "native AAudio hook this patch writes into the APK, so it needs Android 17 (API 37) or " +
+        "later on an arm64 device; on older versions the hook stays silent, and the legacy Java " +
+        "AudioTrack path is set to 432 Hz at stream creation instead.",
     default = false
 ) {
     compatibleWith(COMPATIBILITY_SPOTIFY)
@@ -31,6 +32,17 @@ val playAt432HzPatch = patch(
     extendWith("audio432hz.mpe")
 
     execute {
+        // Morphe can write any entry of the APK, so the AAudio hook travels inside this patch
+        // bundle instead of being glued on after patching. Patching and signing in Morphe
+        // Manager is all a user needs: no custom APK, no separate packaging step.
+        // Spotify does not set android:extractNativeLibs, so the platform extracts libraries
+        // from the APK at install time and the entry does not need to be aligned.
+        // The bundle's own class loader is the one that can see the .so next to the classes.
+        // (Inside a patch body javaClass is the patcher's PatchDefinition, not this bundle.)
+        val hook = Constants::class.java.classLoader.getResourceAsStream("libaaudio432.so")
+            ?: error("libaaudio432.so is missing from the patch bundle")
+        resourceFile("lib/arm64-v8a/libaaudio432.so", false).outputStream().use { hook.copyTo(it) }
+
         // In-player toggle: installs the 432/440 chip on the now-playing screen.
         NowPlayingActivityOnResumeFingerprint.method.addInstructions(
             0,
@@ -47,13 +59,14 @@ val playAt432HzPatch = patch(
         // Index of the final return-void, which runs once the AudioTrack is initialized.
         val insertIndex = AudioDriverCreateAudioTrackFingerprint.instructionMatches.last().index
 
+        // 9.1.86 and 9.2.6 keep the same method but not the same field types, and a typed
+        // iget-object that disagrees with the app makes ART reject the whole class
+        // (VerifyError). Pass the driver as an Object instead and let the helper read the
+        // adapter reflectively, so one patch fits every supported version.
         AudioDriverCreateAudioTrackFingerprint.method.addInstructions(
             insertIndex,
             """
-                iget-object t0, p0, Lcom/spotify/playbacknative/AudioDriver;->mAudioTrack:Lcom/spotify/playbacknative/AudioTrackAdapterImpl;
-                invoke-virtual {t0}, Lcom/spotify/playbacknative/AudioTrackAdapterImpl;->getAudioTrack()Landroid/media/AudioTrack;
-                move-result-object t0
-                invoke-static {t0}, Lapp/spotify432/Audio432Hz;->apply(Landroid/media/AudioTrack;)V
+                invoke-static {p0}, Lapp/spotify432/Audio432Hz;->applyDriver(Ljava/lang/Object;)V
             """
         )
     }

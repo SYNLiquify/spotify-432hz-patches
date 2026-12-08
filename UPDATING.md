@@ -1,25 +1,26 @@
 # Building / updating the 432 Hz Spotify APK
 
-The shipped artifact is a **repackaged Spotify APK** that carries two things:
+The shipped artifact is **one Morphe patch bundle** (`Play at 432 Hz`). It carries everything:
 
-1. the Morphe patch bundle (`Play at 432 Hz`) which injects a call in
-   `com.spotify.playbacknative.AudioDriver` and ships a helper dex, and
-2. `lib/arm64-v8a/libaaudio432.so`, a native hook that makes Spotify's own AAudio stream
-   play at A4 = 432 Hz (needed on Android 13+ / Spotify 9.1.86 on Android 17, where the
-   Java `AudioTrack` path is never used).
+1. the bytecode patches that inject a call in `com.spotify.playbacknative.AudioDriver` and
+   add the in-player 432/440 chip, plus a helper dex, and
+2. `libaaudio432.so`, a native hook that makes Spotify's own AAudio stream play at
+   A4 = 432 Hz. The patch writes it into the patched APK as `lib/arm64-v8a/libaaudio432.so`
+   (`resourceFile("lib/arm64-v8a/libaaudio432.so", false)`), so Morphe Manager produces the
+   finished APK on its own: no custom APK to download and no post-processing step.
 
-Because of (2) the APK cannot be produced by Morphe alone — the library is added to the
-APK after the patcher runs.
+Supported Spotify versions: **9.1.86.2432** and **9.2.6.2785** (both verified on a Pixel 10
+Pro XL, Android 17). Never install a Play Store update over a patched build.
 
 ## What breaks when Spotify ships a new version
 
 | Piece | Version-specific? | Breaks when |
 | --- | --- | --- |
-| `AudioDriverCreateAudioTrackFingerprint` (`PlayAt432HzPatch`) | yes | the obfuscator renames `createAudioTrack`, changes its signature or the `AudioRenderer.dispatchOnAudioTrackCreated` call. The patch then fails to match and Morphe reports the patch as failed. |
+| `AudioDriverCreateAudioTrackFingerprint` (`PlayAt432HzPatch`) | yes | the obfuscator renames `createAudioTrack`, changes its signature or the `AudioRenderer.dispatchOnAudioTrackCreated` call. The patch then fails to match and Morphe reports the patch as failed. The injected call only passes `p0` as an `Object` and reads `mAudioTrack` reflectively (`Audio432Hz.applyDriver`), because 9.2.6 changed the field/adapter types and a typed `iget-object` made ART reject the class with a `VerifyError`. |
 | `AudioDriverStaticInitFingerprint` (diagnostic only) | yes | same class gets renamed. |
 | `NowPlayingActivityOnResumeFingerprint` (adds the 432/440 toggle chip) | yes | `NowPlayingActivity.onResume()` gets renamed, or the class stops hosting the full-screen player. Without it the APK still plays 432 Hz, it just has no toggle chip. |
 | `com.spotify.music:id/revised_template_overlay_footer` (the row the chip is added to) | yes | Spotify renames the player's bottom button row. The lookup then returns null and the chip is simply not shown; playback and the rest of the player are unaffected. |
-| `COMPATIBILITY_SPOTIFY.targets` in `Constants.kt` | yes | always: it lists `9.1.86.2432`, so Morphe refuses any other version. |
+| `COMPATIBILITY_SPOTIFY.targets` in `Constants.kt` | yes | always: it lists the supported versions (`9.1.86.2432`, `9.2.6.2785`), so Morphe refuses any other version. |
 | `native/aaudio432.c` | no* | *if Spotify changes its native audio engine, e.g. stops using Oboe/AAudio or renames `liborbit-jni-spotify.so`, or if a future Android removes `AAudioStream_setPlaybackParameters`. The hook logs `Oboe resolved AAudioStreamBuilder_openStream -> hooked` when it still works, and stays silent if it no longer matches. |
 | APK signatures / keystore | no | re-sign every build with `signing/spotify432.jks` (gitignored, alias `spotify432`, store and key password `android`) so the new build updates over the old one without wiping app data. |
 
@@ -46,11 +47,15 @@ APK after the patcher runs.
    ```
    A `FAIL` here means the fingerprint no longer matches — inspect `AudioDriver` with
    baksmali and update `Fingerprints.kt`.
-6. Rebuild and inject the native library, align and sign:
+6. Rebuild the native library, embed it in the patch bundle, align and sign:
    ```
-   NDK=<path-to-ndk> native/build.sh          # writes .work/hook/libaaudio432.so
-   native/package-apk.sh                      # jar-adds the .so, zipalign, apksigner
+   NDK=<path-to-ndk> native/build.sh                                 # .work/hook/libaaudio432.so
+   cp .work/hook/libaaudio432.so patches/src/main/resources/         # shipped inside the bundle
+   ./gradlew :patches:buildAndroid                                   # rebuild the bundle with it
+   native/package-apk.sh                                             # zipalign + apksigner
    ```
+   The next patch run writes the library into the APK by itself; `package-apk.sh` only adds
+   it when it is missing (old bundles).
 7. Install over the old build (`adb install -r ...`) and confirm on device:
    ```
    adb logcat -d -s AAudio432
