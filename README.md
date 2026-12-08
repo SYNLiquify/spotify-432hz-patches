@@ -16,7 +16,7 @@ you need. There is no separate repackaged APK to download.
 | --- | --- |
 | **Architecture** | **arm64-v8a** (64-bit ARM) only — the hook library is built for that ABI and nothing else |
 | **Android version** | **17 (API 37) or later** — the pitch API (`AAudioStream_setPlaybackParameters`) was introduced in API 37 |
-| **Spotify version** | **9.2.8.2978** — newest verified; also 9.2.6.2785, 9.2.4.2644 and 9.1.86.2432 (see [Supported Spotify versions](#supported-spotify-versions)) |
+| **Spotify version** | **9.2.8.2978** — newest verified; also 9.2.6.2785, 9.2.4.2659 and 9.2.4.2644 (see [Supported Spotify versions](#supported-spotify-versions)) |
 | **Root** | not needed; the hook runs inside Spotify's own process |
 | **Package** | `com.spotify.music`, universal APK |
 
@@ -42,9 +42,12 @@ Morphe only offers the patch for the versions in `Constants.kt`, which is this l
 | **9.2.8.2978** | **verified** | newest build tested on device: `pitch applied … rc=0`, the chip retunes the live stream both ways |
 | **9.2.6.2785** | **verified** | same device test, same result |
 | **9.2.4.2644** | **verified** | the version [Spicetify's bundle](#using-it-together-with-other-spotify-patches) targets; played on the test device after a one-time full uninstall: `pitch applied … rc=0`, the chip is added to the player row, and the toggle retuned the live stream in both directions |
-| **9.1.86.2432** | patch verified | on device the hook loads and patches its engine's `dlsym` slot, but playback and the toggle were not re-checked with this build |
+| **9.2.4.2659** | **verified** | the other 9.2.4 build the community bundles offer; installed over 9.2.4.2644 and played: `pitch applied … rc=0`, the chip is in the player row and the toggle retuned the live stream in both directions |
 
-Any other Spotify version is refused by Morphe — the patch is not offered for it.
+The list is deliberately just these four: the three versions the community bundles offer
+(9.2.6.2785, 9.2.4.2659, 9.2.4.2644) plus the newest Spotify build, so every supported version
+is one you can combine with other patches and play today. Any other version is refused by
+Morphe — the patch is not offered for it.
 
 ## Will it work on my phone?
 
