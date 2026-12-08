@@ -9,8 +9,14 @@ The shipped artifact is **one Morphe patch bundle** (`Play at 432 Hz`). It carri
    (`resourceFile("lib/arm64-v8a/libaaudio432.so", false)`), so Morphe Manager produces the
    finished APK on its own: no custom APK to download and no post-processing step.
 
-Supported Spotify versions: **9.1.86.2432** and **9.2.6.2785** (both verified on a Pixel 10
-Pro XL, Android 17). Never install a Play Store update over a patched build.
+Supported Spotify versions: **9.2.8.2978**, **9.2.6.2785**, **9.2.4.2644** and
+**9.1.86.2432**. 9.2.8.2978 and 9.2.6.2785 were played on a Pixel 10 Pro XL / Android 17
+(`pitch applied … rc=0`, and the chip retuned the live stream both ways). 9.2.4.2644 is the
+version Spicetify's bundle targets; it was checked by patching an APK with both bundles in one
+run (all eight Spicetify patches plus this one), not on a device — a 9.2.4 build cannot be
+downgraded over a 9.2.8 install. 9.1.86.2432 loads the hook and patches its engine's `dlsym`
+slot on device, but playback and the toggle were not re-checked with this build. Never install
+a Play Store update over a patched build.
 
 ## What breaks when Spotify ships a new version
 
@@ -19,7 +25,7 @@ Pro XL, Android 17). Never install a Play Store update over a patched build.
 | `AudioDriverStaticInitFingerprint` (`PlayAt432HzPatch`) | yes | `AudioDriver.<clinit>` is the single Java-side hook: it calls `Audio432Hz.noteLoaded()`, which loads `libaaudio432.so` and re-applies the saved state. If the class is renamed the injection fails and Morphe reports the patch as failed; nothing else on the Java side is touched. There is deliberately no `createAudioTrack` injection — Spotify never uses that renderer on Android 17, and 9.2.6's changed `mAudioTrack` adapter type made it crash with a `VerifyError`. |
 | `NowPlayingActivityOnResumeFingerprint` (adds the 432/440 toggle chip) | yes | `NowPlayingActivity.onResume()` gets renamed, or the class stops hosting the full-screen player. Without it the APK still plays 432 Hz, it just has no toggle chip. |
 | `com.spotify.music:id/revised_template_overlay_footer` (the row the chip is added to) | yes | Spotify renames the player's bottom button row. The lookup then returns null and the chip is simply not shown; playback and the rest of the player are unaffected. |
-| `COMPATIBILITY_SPOTIFY.targets` in `Constants.kt` | yes | always: it lists the supported versions (`9.1.86.2432`, `9.2.6.2785`), so Morphe refuses any other version. |
+| `COMPATIBILITY_SPOTIFY.targets` in `Constants.kt` | yes | always: it lists the supported versions (`9.1.86.2432`, `9.2.4.2644`, `9.2.6.2785`, `9.2.8.2978`), so Morphe refuses any other version. Adding a version only means adding it to this list *after* the fingerprints match it — the patch either applies to the whole APK or Morphe reports a failure, so a wrong entry breaks patching for that version instead of producing a half-patched build. |
 | `native/aaudio432.c` | mostly no* | *the module is found through the process's loaded-module list and the `dlsym` slot through its dynamic relocations, so no path or offset is hardcoded — but the engine is still matched by the name `liborbit-jni-spotify.so`, and a future Android could drop `AAudioStream_setPlaybackParameters`. The hook logs `Oboe resolved AAudioStreamBuilder_openStream -> hooked` when it still works, and stays silent if it no longer matches. |
 | APK signatures / keystore | no | re-sign every build with `signing/spotify432.jks` (gitignored, alias `spotify432`, store and key password `android`) so the new build updates over the old one without wiping app data. |
 
@@ -46,7 +52,14 @@ Pro XL, Android 17). Never install a Play Store update over a patched build.
    ```
    A `FAIL` here means the fingerprint no longer matches — inspect `AudioDriver` with
    baksmali and update `Fingerprints.kt`.
-6. Rebuild the native library, embed it in the patch bundle, align and sign:
+6. Check that a *community* bundle still combines with this patch on the same version, if one
+   targets it — the harness accepts a comma-separated list of bundles:
+   ```
+   ./gradlew -p .work/harness run --args="<stock.apk> \"<our.mpp>,<other.mpp>\" .work/out/combined.apk .work/patcher-temp2"
+   ```
+   Every patch must print `OK:`. A `FAIL` there means the other bundle or this one needs a
+   fingerprint fix before that combination is advertised in the README.
+7. Rebuild the native library, embed it in the patch bundle, align and sign:
    ```
    NDK=<path-to-ndk> native/build.sh                                 # .work/hook/libaaudio432.so
    cp .work/hook/libaaudio432.so patches/src/main/resources/         # shipped inside the bundle
@@ -55,13 +68,13 @@ Pro XL, Android 17). Never install a Play Store update over a patched build.
    ```
    The next patch run writes the library into the APK by itself; `package-apk.sh` only adds
    it when it is missing (old bundles).
-7. Install over the old build (`adb install -r ...`) and confirm on device:
+8. Install over the old build (`adb install -r ...`) and confirm on device:
    ```
    adb logcat -d -s AAudio432
    ```
    Expected: `patched 1 dlsym GOT slot(s)`, `pitch applied: ratio 0.9818182 ... rc=0`,
    `stream reports pitch=0.9818182 speed=1.000`, and no `HF underrun` in `logcat`.
-8. Publish a release tagged `v<v>` with `patches-<v>.mpp`, `patches-bundle.json`,
+9. Publish a release tagged `v<v>` with `patches-<v>.mpp`, `patches-bundle.json`,
    `patches-list.json` and the APK.
 
 ## The 432/440 toggle

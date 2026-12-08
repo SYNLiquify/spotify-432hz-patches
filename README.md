@@ -16,16 +16,13 @@ you need. There is no separate repackaged APK to download.
 | --- | --- |
 | **Architecture** | **arm64-v8a** (64-bit ARM) only — the hook library is built for that ABI and nothing else |
 | **Android version** | **17 (API 37) or later** — the pitch API (`AAudioStream_setPlaybackParameters`) was introduced in API 37 |
-| **Spotify version** | **9.2.6.2785** — the latest version this build was verified against |
+| **Spotify version** | **9.2.8.2978** — newest verified; also 9.2.6.2785, 9.2.4.2644 and 9.1.86.2432 (see [Supported Spotify versions](#supported-spotify-versions)) |
 | **Root** | not needed; the hook runs inside Spotify's own process |
 | **Package** | `com.spotify.music`, universal APK |
 
-> **Discovery only, not support:** 9.1.86.2432 still passes the patch, but it has **not** been
-> tested with this build.
-
 > [!WARNING]
 > **This was tested on exactly one device: a Google Pixel 10 Pro XL running Android 17, with
-> Spotify 9.2.6.2785.** Every other phone, every OEM skin (One UI, HyperOS, ColorOS,
+> Spotify 9.2.8.2978 and 9.2.6.2785.** Every other phone, every OEM skin (One UI, HyperOS, ColorOS,
 > OriginOS, Nothing OS, Hello UI, …) and every other Android build is **untested**. It may
 > work, or the device's audio stack may refuse the pitch (see the test steps below — they tell
 > you within a minute).
@@ -35,6 +32,19 @@ Devices that meet the requirements on paper are the arm64 ones on Android 17: Pi
 series), OnePlus/OPPO/Realme on ColorOS 17, Xiaomi on HyperOS 4, vivo/iQOO on OriginOS 7,
 Nothing OS 5, Motorola Hello UI, Honor. That list is a guess from the OS requirement, not a
 test result.
+
+## Supported Spotify versions
+
+Morphe only offers the patch for the versions in `Constants.kt`, which is this list:
+
+| Spotify | Status | Notes |
+| --- | --- | --- |
+| **9.2.8.2978** | **verified** | newest build tested on device: `pitch applied … rc=0`, the chip retunes the live stream both ways |
+| **9.2.6.2785** | **verified** | same device test, same result |
+| **9.2.4.2644** | patch verified | the version [Spicetify's bundle](#using-it-together-with-other-spotify-patches) targets; it patches cleanly, together with all eight Spicetify patches, but was not installed on a device (a 9.2.4 build cannot be downgraded over a 9.2.8 install) |
+| **9.1.86.2432** | patch verified | on device the hook loads and patches its engine's `dlsym` slot, but playback and the toggle were not re-checked with this build |
+
+Any other Spotify version is refused by Morphe — the patch is not offered for it.
 
 ## Will it work on my phone?
 
@@ -75,9 +85,47 @@ Nothing is patched on disk and no address, offset or absolute library path is ha
 
 1. Install [Morphe Manager](https://morphe.software/).
 2. Add this repository as a patch source (or import `patches-<version>.mpp` from a release).
-3. Select **Play at 432 Hz**, pick your own Spotify APK (**9.2.6.2785**), patch, install.
+3. Select **Play at 432 Hz**, pick your own Spotify APK (**9.2.8.2978**, or any of the other
+   versions above), patch, install.
 4. Uninstalling the Play Store build first is required once: the patched APK is signed with a
    different key. Turn off Play Store auto-updates for Spotify afterwards.
+
+Prebuilt patched APKs for the verified versions (9.2.8.2978, 9.2.6.2785) are attached to the
+release if you would rather not patch yourself — they are the same result, just already
+signed with this project's key.
+
+## Using it together with other Spotify patches
+
+`Play at 432 Hz` is an ordinary Morphe patch, so it can run in the same patching pass as any
+other bundle that supports the same Spotify version: add both sources in Morphe Manager,
+select this patch plus the other bundle's patches, and patch once. The 432 Hz changes are
+limited to `AudioDriver.<clinit>`, `NowPlayingActivity.onResume` and its own
+`lib/arm64-v8a/libaaudio432.so`, so it does not touch the screens, layouts or classes the other
+patches edit. When two patches really do want the same method Morphe reports the clash,
+instead of one silently overwriting the other.
+
+The community bundle this is checked against is
+[Spicetify's Morphe patches](https://github.com/spicetify/morphe-patches) (`patches-1.3.0.mpp`),
+which targets **9.2.4.2644**:
+
+| Spicetify patch | Default |
+| --- | --- |
+| Clean sharing links | on |
+| Hide Home and Browse ads | on |
+| Hide Premium tab | on |
+| Hide player ad cards | on |
+| Pin shortcuts on Home | on |
+| Spicetify extensions | on |
+| Theme colors | on |
+| Local files from a server | off |
+
+All eight apply on **9.2.4.2644** in the same run as `Play at 432 Hz`, so one 9.2.4.2644 APK can
+carry both. That APK was not installed on the test device; the test steps below apply to it
+unchanged.
+
+A bundle that only targets a version which is not in the list above (for example Spicetify's
+older 9.1.80.2221 or 9.1.88 builds) cannot be combined with this patch: Morphe greys out every
+patch whose targets do not include your APK's version, so pick a version both bundles support.
 
 ## Test it on your device
 
@@ -140,6 +188,15 @@ stream of the new session should log `pitch applied: ratio 0.9818182 …` when 4
 
 Please report results in an issue with: phone model, Android version and SDK, Spotify
 version, the `adb shell getprop ro.product.cpu.abilist` output, and the full `AAudio432` log.
+
+`INSTALL_FAILED_VERSION_DOWNGRADE` while switching between patched builds: Play Store's
+installer refuses to install an older Spotify over a newer one. Push it and install with
+`-d` instead, which keeps app data:
+
+```bash
+adb push Spotify-432Hz-patched-9.2.6.2785.apk /data/local/tmp/x.apk
+adb shell pm install -r -d /data/local/tmp/x.apk
+```
 
 ## Known limits
 
