@@ -1,10 +1,58 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "patches": [
     {
       "name": "Ignore car repeat",
       "description": "Stops car head units from switching repeat on. Some cars (Ford SYNC and similar) send an AVRCP repeat command when playback starts and keep repeating it, so a song played from search loops forever and the loop button in the player cannot turn it off. This patch ignores repeat changes that arrive from external controllers — the car, Bluetooth remotes, the lock screen — while the loop button inside Spotify still works as before. Useful when you want a search result and its suggestions to keep playing in the car instead of repeating one song.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.spotify.music",
+          "name": "Spotify",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#1DB954",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "9.2.4.2644",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "9.2.4.2659",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "9.2.6.2785",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "9.2.8.2978",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Ignore car repeat (log)",
+      "description": "Ignore car repeat, plus a log line for every repeat command that arrives from an external controller (car head unit, Bluetooth remote, lock screen). Use this one instead of Ignore car repeat when you want to capture `adb logcat -s Spotify432Hz` in the car: each command is logged as OFF, ONE, ALL or unknown mode and then ignored, exactly like the non-logging patch. The in-app loop button keeps working.",
       "default": false,
       "category": null,
       "compatiblePackages": [

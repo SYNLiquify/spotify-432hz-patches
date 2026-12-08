@@ -216,6 +216,24 @@ from external controllers (the car, Bluetooth remotes, the lock screen) by turni
 still works. It ships no native code, has no Android version requirement beyond Spotify's own,
 and can be selected on its own or together with `Play at 432 Hz`.
 
+A second version of the same patch, **Ignore car repeat (log)**, does exactly the same and also
+logs every repeat command it drops, so a car that still loops can be diagnosed:
+
+```bash
+adb logcat -c
+adb logcat -s Spotify432Hz     # in the car, start a song, let it reach the end
+```
+
+Expected output, once per command the car sends:
+
+```
+Spotify432Hz: car repeat: ONE (ignored)
+```
+
+The value is the mode the controller asked for — `OFF`, `ONE`, `ALL` or `unknown mode`. Select
+**either** `Ignore car repeat` **or** `Ignore car repeat (log)`, not both: they patch the same
+method. The non-logging patch is the one to keep installed normally.
+
 ## Known limits
 
 - Only local playback on this device is retuned. Spotify Connect / Cast sends audio to
