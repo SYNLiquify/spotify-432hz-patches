@@ -12,9 +12,10 @@ The shipped artifact is **one Morphe patch bundle** (`Play at 432 Hz`). It carri
 Supported Spotify versions: **9.2.8.2978**, **9.2.6.2785**, **9.2.4.2644** and
 **9.1.86.2432**. 9.2.8.2978 and 9.2.6.2785 were played on a Pixel 10 Pro XL / Android 17
 (`pitch applied … rc=0`, and the chip retuned the live stream both ways). 9.2.4.2644 is the
-version Spicetify's bundle targets; it was checked by patching an APK with both bundles in one
-run (all eight Spicetify patches plus this one), not on a device — a 9.2.4 build cannot be
-downgraded over a 9.2.8 install. 9.1.86.2432 loads the hook and patches its engine's `dlsym`
+version Spicetify's bundle targets; it was played on the same device (`pitch applied … rc=0`,
+chip in `revised_template_overlay_footer`, toggle retuned the live stream both ways) after a
+one-time full uninstall, and it also patches cleanly with all eight Spicetify patches in one
+run. 9.1.86.2432 loads the hook and patches its engine's `dlsym`
 slot on device, but playback and the toggle were not re-checked with this build. Never install
 a Play Store update over a patched build.
 
@@ -113,6 +114,10 @@ from another class — and then adjusts the params it gets back.
 
 ## Notes
 
+- Going *down* to an older patched version needs a full `pm uninstall`: a newer build's data
+  blocks the downgrade (`INSTALL_FAILED_VERSION_DOWNGRADE`), `-d`, an installer session with a
+  downgrade request and even `pm uninstall -k` all fail, and the uninstall clears Spotify's
+  data, so the account has to log in again. Going up keeps everything.
 - Never install a Play Store update over this build — it replaces the APK and the hook is
   gone. Reinstall this APK (or a newer build) instead.
 - The pitch is applied per stream, so pausing, changing output device (Bluetooth/wired) or

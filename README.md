@@ -41,7 +41,7 @@ Morphe only offers the patch for the versions in `Constants.kt`, which is this l
 | --- | --- | --- |
 | **9.2.8.2978** | **verified** | newest build tested on device: `pitch applied … rc=0`, the chip retunes the live stream both ways |
 | **9.2.6.2785** | **verified** | same device test, same result |
-| **9.2.4.2644** | patch verified | the version [Spicetify's bundle](#using-it-together-with-other-spotify-patches) targets; it patches cleanly, together with all eight Spicetify patches, but was not installed on a device (a 9.2.4 build cannot be downgraded over a 9.2.8 install) |
+| **9.2.4.2644** | **verified** | the version [Spicetify's bundle](#using-it-together-with-other-spotify-patches) targets; played on the test device after a one-time full uninstall: `pitch applied … rc=0`, the chip is added to the player row, and the toggle retuned the live stream in both directions |
 | **9.1.86.2432** | patch verified | on device the hook loads and patches its engine's `dlsym` slot, but playback and the toggle were not re-checked with this build |
 
 Any other Spotify version is refused by Morphe — the patch is not offered for it.
@@ -120,8 +120,9 @@ which targets **9.2.4.2644**:
 | Local files from a server | off |
 
 All eight apply on **9.2.4.2644** in the same run as `Play at 432 Hz`, so one 9.2.4.2644 APK can
-carry both. That APK was not installed on the test device; the test steps below apply to it
-unchanged.
+carry both. 9.2.4.2644 itself is verified on the test device (pitch `rc=0`, chip in the player
+row, toggle retunes the live stream); a combined 9.2.4.2644 + Spicetify APK was built but not
+flashed, so the test steps below are what to run on it.
 
 A bundle that only targets a version which is not in the list above (for example Spicetify's
 older 9.1.80.2221 or 9.1.88 builds) cannot be combined with this patch: Morphe greys out every
@@ -189,14 +190,20 @@ stream of the new session should log `pitch applied: ratio 0.9818182 …` when 4
 Please report results in an issue with: phone model, Android version and SDK, Spotify
 version, the `adb shell getprop ro.product.cpu.abilist` output, and the full `AAudio432` log.
 
-`INSTALL_FAILED_VERSION_DOWNGRADE` while switching between patched builds: Play Store's
-installer refuses to install an older Spotify over a newer one. Push it and install with
-`-d` instead, which keeps app data:
+`INSTALL_FAILED_VERSION_DOWNGRADE` while switching between patched builds: Android refuses to
+install an older Spotify over a newer one. `adb install -d`, `pm install -r -d` and an
+installer session with a downgrade request all still fail once the newer build has run — and
+even `pm uninstall -k` does not help, because the kept data belongs to the newer version
+(`Downgrade detected on app uninstalled with DELETE_KEEP_DATA`). The only way down is a full
+uninstall, which also clears Spotify's data, so you have to log in again:
 
 ```bash
-adb push Spotify-432Hz-patched-9.2.6.2785.apk /data/local/tmp/x.apk
-adb shell pm install -r -d /data/local/tmp/x.apk
+adb uninstall com.spotify.music
+adb install Spotify-432Hz-patched-9.2.6.2785.apk
 ```
+
+Upgrading to a newer patched build (`9.2.4.2644` → `9.2.8.2978`) needs none of this and keeps
+the account logged in.
 
 ## Known limits
 
