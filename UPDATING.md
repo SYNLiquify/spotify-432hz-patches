@@ -18,6 +18,7 @@ APK after the patcher runs.
 | `AudioDriverCreateAudioTrackFingerprint` (`PlayAt432HzPatch`) | yes | the obfuscator renames `createAudioTrack`, changes its signature or the `AudioRenderer.dispatchOnAudioTrackCreated` call. The patch then fails to match and Morphe reports the patch as failed. |
 | `AudioDriverStaticInitFingerprint` (diagnostic only) | yes | same class gets renamed. |
 | `NowPlayingActivityOnResumeFingerprint` (adds the 432/440 toggle chip) | yes | `NowPlayingActivity.onResume()` gets renamed, or the class stops hosting the full-screen player. Without it the APK still plays 432 Hz, it just has no toggle chip. |
+| `com.spotify.music:id/revised_template_overlay_footer` (the row the chip is added to) | yes | Spotify renames the player's bottom button row. The lookup then returns null and the chip is simply not shown; playback and the rest of the player are unaffected. |
 | `COMPATIBILITY_SPOTIFY.targets` in `Constants.kt` | yes | always: it lists `9.1.86.2432`, so Morphe refuses any other version. |
 | `native/aaudio432.c` | no* | *if Spotify changes its native audio engine, e.g. stops using Oboe/AAudio or renames `liborbit-jni-spotify.so`, or if a future Android removes `AAudioStream_setPlaybackParameters`. The hook logs `Oboe resolved AAudioStreamBuilder_openStream -> hooked` when it still works, and stays silent if it no longer matches. |
 | APK signatures / keystore | no | re-sign every build with `signing/spotify432.jks` (gitignored, alias `spotify432`, store and key password `android`) so the new build updates over the old one without wiping app data. |
@@ -61,16 +62,28 @@ APK after the patcher runs.
 
 ## The 432/440 toggle
 
-The patched APK shows a small `432` / `440` chip in the bottom-left corner of the now-playing
-screen — just above the Lyrics sheet, next to the queue/device icon (40 dp from the left,
-67 dp from the bottom, 11 sp text). It is added to the player window's `DecorView`, so it
-draws over Spotify's own content, and it re-attaches whenever the player window is rebuilt.
-Tapping it retunes the stream that is playing
-right now through `libaaudio432.so` (JNI `setPitchNative`) — no restart, no re-pause — and
-flips the label. The choice is stored as a marker file,
-`Android/data/com.spotify.music/files/a4_440` (`createNewFile` = 440 Hz, deleted = 432 Hz),
-so the next launch starts in the same mode. `AudioDriver`'s static initializer calls
-`Audio432Hz.loadState()` at startup, which reads the marker before the first stream opens.
+The patched APK adds a small `432` / `440` label to the now-playing screen's bottom button
+row — `com.spotify.music:id/revised_template_overlay_footer`, the row that holds the
+device/connect icon on the left and the share and queue icons on the right. The label is a
+child of that row, so it draws and scrolls with Spotify's own buttons instead of floating
+over the lyrics and recommendation cards, and it matches them: plain white
+`sans-serif-medium` text at 22 sp (measured level with the 24 dp icons), no background, no
+elevation, a borderless ripple on tap, 56 dp in from the row's start (just right of the
+48 dp device icon) and vertically centred on the share/queue icon line.
+
+Tapping it retunes the stream that is playing right now through `libaaudio432.so` (JNI
+`setPitchNative`) — no restart, no re-pause — and flips the label. The choice is stored as a
+marker file, `Android/data/com.spotify.music/files/a4_440` (`createNewFile` = 440 Hz,
+deleted = 432 Hz), so the next launch starts in the same mode. `AudioDriver`'s static
+initializer calls `Audio432Hz.loadState()` at startup, which reads the marker before the
+first stream opens.
+
+`PitchToggle.install()` is injected at `NowPlayingActivity.onResume()`. It finds the row by
+resource *name*, adds the chip and retries quietly for about six seconds while the player
+finishes inflating (`PitchToggle$Retry`), then pins the position with `PitchToggle$Place`.
+The row is a plain `ViewGroup` inside the player's `ScrollView`, so the helper adds the chip
+with `addView(View)` — `generateDefaultLayoutParams()` is `protected` and cannot be called
+from another class — and then adjusts the params it gets back.
 
 `libaaudio432.so` is `arm64-v8a` only, so the toggle and the pitch hook need a 64-bit device.
 
