@@ -67,7 +67,7 @@ row — `com.spotify.music:id/revised_template_overlay_footer`, the row that hol
 device/connect icon on the left and the share and queue icons on the right. The label is a
 child of that row, so it draws and scrolls with Spotify's own buttons instead of floating
 over the lyrics and recommendation cards, and it matches them: plain white
-`sans-serif-medium` text at 22 sp (measured level with the 24 dp icons), no background, no
+`sans-serif-medium` text at 20 sp (measured just under the 24 dp icons), no background, no
 elevation, a borderless ripple on tap, 56 dp in from the row's start (just right of the
 48 dp device icon) and vertically centred on the share/queue icon line.
 
