@@ -3,6 +3,54 @@
   "version": "1.0.4",
   "patches": [
     {
+      "name": "Ignore car repeat",
+      "description": "Stops car head units from switching repeat on. Some cars (Ford SYNC and similar) send an AVRCP repeat command when playback starts and keep repeating it, so a song played from search loops forever and the loop button in the player cannot turn it off. This patch ignores repeat changes that arrive from external controllers — the car, Bluetooth remotes, the lock screen — while the loop button inside Spotify still works as before. Useful when you want a search result and its suggestions to keep playing in the car instead of repeating one song.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.spotify.music",
+          "name": "Spotify",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#1DB954",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "9.2.4.2644",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "9.2.4.2659",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "9.2.6.2785",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "9.2.8.2978",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Play at 432 Hz",
       "description": "A speciality patch that can be used along side other community patches, Detunes playback to A4 = 432 Hz (about -32 cents) without changing tempo. Spotify's own AAudio stream is retuned through a native hook that ships in this patch: at runtime it locates Spotify's audio engine, patches its dlsym slot and intercepts the AAudio stream, so no fixed offsets, class names or library paths are baked in. Adds a small 432 / 440 toggle to the now-playing screen that retunes the playing stream immediately and remembers the choice across restarts. Requires Android 17 (API 37) or later on an arm64 device.",
       "default": false,

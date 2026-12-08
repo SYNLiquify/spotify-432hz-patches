@@ -205,6 +205,17 @@ adb install <the APK you patched>.apk
 Upgrading to a newer patched build (`9.2.4.2644` → `9.2.8.2978`) needs none of this and keeps
 the account logged in.
 
+## Ignore car repeat
+
+A second, independent patch in the same bundle: **Ignore car repeat**. Some car head units —
+Ford SYNC is the one it was written for — send an AVRCP "repeat single track" command when
+playback starts and keep re-sending it, so a song started from search loops forever and the
+loop button in the player cannot turn it off. The patch ignores repeat changes that arrive
+from external controllers (the car, Bluetooth remotes, the lock screen) by turning Spotify's
+`MediaSessionCompat.Callback.onSetRepeatMode` into a no-op; the loop button inside Spotify
+still works. It ships no native code, has no Android version requirement beyond Spotify's own,
+and can be selected on its own or together with `Play at 432 Hz`.
+
 ## Known limits
 
 - Only local playback on this device is retuned. Spotify Connect / Cast sends audio to
