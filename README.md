@@ -8,53 +8,80 @@ Everything ships **inside the patch bundle**: patching and signing in Morphe Man
 you need. There is no separate repackaged APK to download.
 
 - Patch bundle: `patches/build/libs/patches-<version>.mpp` (also published as a release asset)
-- Target app: `com.spotify.music` **9.1.86.2432** or **9.2.6.2785** (universal APK)
 - Build/update notes for maintainers: [UPDATING.md](UPDATING.md)
+
+## Supported setup
+
+| | |
+| --- | --- |
+| **Architecture** | **arm64-v8a** (64-bit ARM) only — the hook library is built for that ABI and nothing else |
+| **Android version** | **17 (API 37) or later** — the pitch API (`AAudioStream_setPlaybackParameters`) was introduced in API 37 |
+| **Spotify version** | **9.2.6.2785** — the latest version this build was verified against |
+| **Root** | not needed; the hook runs inside Spotify's own process |
+| **Package** | `com.spotify.music`, universal APK |
+
+> **Discovery only, not support:** 9.1.86.2432 still passes the patch, but it has **not** been
+> tested with this build.
+
+> [!WARNING]
+> **This was tested on exactly one device: a Google Pixel 10 Pro XL running Android 17, with
+> Spotify 9.2.6.2785.** Every other phone, every OEM skin (One UI, HyperOS, ColorOS,
+> OriginOS, Nothing OS, Hello UI, …) and every other Android build is **untested**. It may
+> work, or the device's audio stack may refuse the pitch (see the test steps below — they tell
+> you within a minute).
+
+Devices that meet the requirements on paper are the arm64 ones on Android 17: Pixel 6 through
+10a (plus Pixel Fold/Tablet), Samsung One UI 9 (S23/S24/S25/S26, Z Fold/Flip 5–8, recent A
+series), OnePlus/OPPO/Realme on ColorOS 17, Xiaomi on HyperOS 4, vivo/iQOO on OriginOS 7,
+Nothing OS 5, Motorola Hello UI, Honor. That list is a guess from the OS requirement, not a
+test result.
 
 ## Will it work on my phone?
 
-The pitch needs a native AAudio hook, which the patch writes into the APK as
-`lib/arm64-v8a/libaaudio432.so`. That gives two hard requirements, plus the app version.
+| Android | 432 Hz | Why |
+| --- | --- | --- |
+| **17+ (API 37), arm64** | **supported** | the AAudio pitch API exists and Spotify's renderer uses it |
+| 16 and older (API ≤ 36) | no | AAudio has no pitch parameter before API 37, and Spotify does not fall back to a Java `AudioTrack` the patch could reach |
+| 32-bit (`armeabi-v7a`) or x86 | no, as shipped | there is no `libaaudio432.so` for those ABIs; building one means adding the target in `native/build.sh` |
 
-| Requirement | Why |
-| --- | --- |
-| **Android 17 (API 37) or later** | The hook calls `AAudioStream_setPlaybackParameters` with a `pitch` field. AAudio exists since Android 8.0, but that function was introduced in API 37. On older versions the hook stays silent and playback is untouched. |
-| **arm64-v8a CPU** | Only `lib/arm64-v8a` is built and injected. The app still runs on 32-bit / x86 devices, but the toggle then only changes the label. |
-| **Spotify 9.1.86.2432 or 9.2.6.2785, sideloaded** | Obfuscated class names change between releases, so the patch is pinned to the versions that have been checked. Play Store updates replace the patched build and the hook is gone. |
-| No root needed | The hook runs inside Spotify's own process. |
+An x86_64 Android 17 emulator would work the same way once an x86_64 build of the hook
+exists; the patch itself is ABI-agnostic.
 
-What that means in practice, by Android version:
+## How the audio hook works — dynamic patching, no fixed paths
 
-| Android | Renderer Spotify uses | 432 Hz | `432`/`440` toggle |
-| --- | --- | --- | --- |
-| 17+ (API 37), arm64 | Oboe → AAudio | works (verified on Pixel 10 Pro XL) | live retune |
-| 13–16 (API 33–36), arm64 | Oboe → AAudio, no pitch API | no path — Spotify never creates the Java `AudioTrack` the legacy patch can reach | label only |
-| 8.0–12L (API 26–32), arm64 | Java `AudioTrack` on some devices | pitch is set at stream creation (always 432) | no live retune |
-| 7.0–7.1 (API 24–25) | OpenSL ES / Java `AudioTrack` | same as above | no live retune |
-| below 7.0 | — | APK does not install (`minSdk 24`) | — |
+Nothing is patched on disk and no address, offset or absolute library path is hardcoded.
 
-Verified so far: Pixel 10 Pro XL on Android 17 with Spotify **9.1.86.2432** and **9.2.6.2785**
-(pitch applied, chip present, toggle retunes the live stream both ways).
-
-Devices expected to qualify today are the arm64 ones on Android 17: Pixel 6 through 10a
-(plus Pixel Fold/Tablet), Samsung One UI 9 (S23/S24/S25/S26, Z Fold/Flip 5–8, recent A
-series), OnePlus/OPPO/Realme on ColorOS 17, Xiaomi on HyperOS 4, vivo/iQOO on OriginOS 7,
-Nothing OS 5, Motorola Hello UI, Honor. An x86_64 Android 17 emulator would need an
-x86_64 build of the hook first (`native/build.sh`).
+- **Finding the engine.** When `libaaudio432.so` is loaded, it walks the modules already
+  mapped into Spotify's process (`dl_iterate_phdr`) and matches the playback engine by name
+  among them (`liborbit-jni-spotify.so`). No filesystem path is opened and none is assumed.
+- **Finding the hook point.** It parses that module's own dynamic tables (`PT_DYNAMIC`,
+  `DT_SYMTAB`, `DT_JMPREL`, `DT_RELA`) and looks for the relocation whose symbol is `dlsym`.
+  The slot address comes from the module's relocations at runtime — there is no fixed offset
+  to go stale.
+- **Taking over the stream.** Its replacement answers `AAudioStreamBuilder_openStream` (and
+  the buffer-capacity setter) with wrappers, resolves the real functions through
+  `dlopen("libaaudio.so")` + `dlsym`, and after each stream opens calls
+  `AAudioStream_setPlaybackParameters(pitch = 432/440, speed = 1.0)` on it. Every reopened
+  stream (track change, pause/resume, Bluetooth/USB route change) is retuned the same way.
+- **Java side.** The only two injections are fingerprint *matches*, not fixed offsets:
+  `AudioDriver.<clinit>` (loads the library) and `NowPlayingActivity.onResume` (installs the
+  chip). The chip is attached to the row found by resource **name**
+  `com.spotify.music:id/revised_template_overlay_footer`. If Spotify renames any of these the
+  patch refuses to apply instead of writing to the wrong place.
+- **Nothing at rest is modified.** The APK on disk is the patched APK; at runtime the module
+  is only changed in memory, inside Spotify's process.
 
 ## Install
 
 1. Install [Morphe Manager](https://morphe.software/).
 2. Add this repository as a patch source (or import `patches-<version>.mpp` from a release).
-3. Select **Play at 432 Hz**, pick your own Spotify APK (**9.1.86.2432** or **9.2.6.2785**),
-   patch, install.
+3. Select **Play at 432 Hz**, pick your own Spotify APK (**9.2.6.2785**), patch, install.
 4. Uninstalling the Play Store build first is required once: the patched APK is signed with a
    different key. Turn off Play Store auto-updates for Spotify afterwards.
 
 ## Test it on your device
 
-You need `adb` (or a logcat reader app on the phone, filtering the tag `AAudio432`). Keep
-Spotify in the foreground while testing.
+You need `adb` (or a logcat reader app on the phone, filtering the tag `AAudio432`).
 
 ```bash
 # 0. What is this phone?
@@ -105,11 +132,11 @@ stream of the new session should log `pitch applied: ratio 0.9818182 …` when 4
 | What you see | Meaning |
 | --- | --- |
 | No `AAudio432` lines at all | The `.so` was not loaded — check the patched APK contains `lib/arm64-v8a/libaaudio432.so`, and that the CPU is arm64. |
-| `loading: hooking Oboe AAudio lookup` but no `patched 1 dlsym GOT slot(s)` | Spotify's engine changed (`liborbit-jni-spotify.so` no longer resolves AAudio through `dlsym`). |
+| `loading: hooking Oboe AAudio lookup` but no `patched 1 dlsym GOT slot(s)` | Spotify's engine changed (no longer resolves AAudio through `dlsym`), or it was already resolved before the hook loaded — paste the full log. |
 | `AAudioStream_setPlaybackParameters not exported by libaaudio` | Android 16 or older — there is no pitch API to call. |
-| `setPlaybackParameters failed: rc=-…` | The device's audio stack refused pitch on that stream (offloaded/MMAP streams are the usual cause). Paste the full log — the stream mode line above it tells which path was used. |
-| Pitch applied, sound has dropouts | The buffer bump did not stick; report the `stream:` line (`burst`/`capacity`/`buffer`) together with the device model. |
-| Toggle logs but the pitch does not change | The stream may have been reopened; check for a new `pitch applied` line, and that only **one** Spotify instance is running. |
+| `setPlaybackParameters failed: rc=-…` | The device's audio stack refused pitch on that stream (offloaded/MMAP streams are the usual cause). Paste the full log — the `stream:` line above it says which path was used. |
+| Pitch applied, sound has dropouts | The buffer bump did not stick; report the `stream:` line (`burst`/`capacity`/`buffer`) with the device model. |
+| Toggle logs but the pitch does not change | The stream may have been reopened; check for a new `pitch applied` line, and that only one Spotify instance is running. |
 
 Please report results in an issue with: phone model, Android version and SDK, Spotify
 version, the `adb shell getprop ro.product.cpu.abilist` output, and the full `AAudio432` log.
@@ -118,8 +145,6 @@ version, the `adb shell getprop ro.product.cpu.abilist` output, and the full `AA
 
 - Only local playback on this device is retuned. Spotify Connect / Cast sends audio to
   another device at its own pitch.
-- The blend of stream changes (pause, track change, Bluetooth or USB route change) reopens
-  the stream; the hook re-applies the current value on every `openStream`.
 - The hook raises the AAudio buffer to at least 8192 frames (~186 ms) because a resampled
   stream underruns with Spotify's default two-burst buffer. That added latency is the price
   for glitch-free playback.
