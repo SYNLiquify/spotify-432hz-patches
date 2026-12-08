@@ -19,14 +19,15 @@ import com.android.tools.smali.dexlib2.Opcode
  * `mAudioTrack` too, and the patcher would insert the pitch into whichever comes first.
  */
 /**
- * Matches `SpotifyMainActivity.onResume`, where the 432/440 toggle button is installed.
+ * Matches `NowPlayingActivity.onResume`, where the 432/440 toggle chip is installed.
  *
- * onResume rather than onCreate: the activity's content view is guaranteed to be inflated by
- * then, and the helper is idempotent, so re-installing on every resume is a no-op.
+ * The full-screen player is a separate activity in its own window, so a view added to
+ * `SpotifyMainActivity` would sit behind it. onResume rather than onCreate because the
+ * window and its decor view are ready by then; the helper re-attaches when it was detached.
  */
-object SpotifyMainActivityOnResumeFingerprint : Fingerprint(
+object NowPlayingActivityOnResumeFingerprint : Fingerprint(
     name = "onResume",
-    definingClass = "Lcom/spotify/music/SpotifyMainActivity;",
+    definingClass = "Lcom/spotify/nowplaying/musicinstallation/NowPlayingActivity;",
     returnType = "V",
     parameters = emptyList()
 )

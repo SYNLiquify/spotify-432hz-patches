@@ -31,8 +31,8 @@ val playAt432HzPatch = patch(
     extendWith("audio432hz.mpe")
 
     execute {
-        // In-player toggle: installs the "A4 432 / A4 440" button on the player screen.
-        SpotifyMainActivityOnResumeFingerprint.method.addInstructions(
+        // In-player toggle: installs the 432/440 chip on the now-playing screen.
+        NowPlayingActivityOnResumeFingerprint.method.addInstructions(
             0,
             "invoke-static {p0}, Lapp/spotify432/PitchToggle;->install(Landroid/app/Activity;)V"
         )

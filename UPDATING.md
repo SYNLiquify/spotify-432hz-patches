@@ -17,7 +17,7 @@ APK after the patcher runs.
 | --- | --- | --- |
 | `AudioDriverCreateAudioTrackFingerprint` (`PlayAt432HzPatch`) | yes | the obfuscator renames `createAudioTrack`, changes its signature or the `AudioRenderer.dispatchOnAudioTrackCreated` call. The patch then fails to match and Morphe reports the patch as failed. |
 | `AudioDriverStaticInitFingerprint` (diagnostic only) | yes | same class gets renamed. |
-| `SpotifyMainActivityOnResumeFingerprint` (adds the 432/440 toggle button) | yes | `SpotifyMainActivity.onResume()` gets renamed (the class is usually obfuscated into `com.spotify.music`), or the activity stops hosting the UI. Without it the APK still plays 432 Hz, it just has no toggle button. |
+| `NowPlayingActivityOnResumeFingerprint` (adds the 432/440 toggle chip) | yes | `NowPlayingActivity.onResume()` gets renamed, or the class stops hosting the full-screen player. Without it the APK still plays 432 Hz, it just has no toggle chip. |
 | `COMPATIBILITY_SPOTIFY.targets` in `Constants.kt` | yes | always: it lists `9.1.86.2432`, so Morphe refuses any other version. |
 | `native/aaudio432.c` | no* | *if Spotify changes its native audio engine, e.g. stops using Oboe/AAudio or renames `liborbit-jni-spotify.so`, or if a future Android removes `AAudioStream_setPlaybackParameters`. The hook logs `Oboe resolved AAudioStreamBuilder_openStream -> hooked` when it still works, and stays silent if it no longer matches. |
 | APK signatures / keystore | no | re-sign every build with `signing/spotify432.jks` (gitignored, alias `spotify432`, store and key password `android`) so the new build updates over the old one without wiping app data. |
@@ -61,8 +61,11 @@ APK after the patcher runs.
 
 ## The 432/440 toggle
 
-The patched APK shows a small `A4 432` / `A4 440` button in the top-left corner of the player
-(16 dp from the left, 100 dp from the top). Tapping it retunes the stream that is playing
+The patched APK shows a small `432` / `440` chip in the bottom-left corner of the now-playing
+screen — just above the Lyrics sheet, next to the queue/device icon (40 dp from the left,
+67 dp from the bottom, 11 sp text). It is added to the player window's `DecorView`, so it
+draws over Spotify's own content, and it re-attaches whenever the player window is rebuilt.
+Tapping it retunes the stream that is playing
 right now through `libaaudio432.so` (JNI `setPitchNative`) — no restart, no re-pause — and
 flips the label. The choice is stored as a marker file,
 `Android/data/com.spotify.music/files/a4_440` (`createNewFile` = 440 Hz, deleted = 432 Hz),
