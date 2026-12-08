@@ -74,7 +74,9 @@ also patches cleanly with all eight Spicetify patches in one run. Older versions
    Expected: `patched 1 dlsym GOT slot(s)`, `pitch applied: ratio 0.9818182 ... rc=0`,
    `stream reports pitch=0.9818182 speed=1.000`, and no `HF underrun` in `logcat`.
 9. Publish a release tagged `v<v>` with `patches-<v>.mpp`, `patches-bundle.json`,
-   `patches-list.json` and the APK.
+   `patches-list.json`, `README.md` and `UPDATING.md`. Patches only: never attach a patched
+   APK, the signed APKs from `native/package-apk.sh` are local test artifacts and must not be
+   published.
 
 ## The 432/440 toggle
 

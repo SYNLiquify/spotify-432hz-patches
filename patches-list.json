@@ -4,7 +4,7 @@
   "patches": [
     {
       "name": "Play at 432 Hz",
-      "description": "Detunes playback to A4 = 432 Hz (about -32 cents) without changing tempo. Spotify's own AAudio stream is retuned through a native hook that ships in this patch: at runtime it locates Spotify's audio engine, patches its dlsym slot and intercepts the AAudio stream, so no fixed offsets, class names or library paths are baked in. Adds a small 432 / 440 toggle to the now-playing screen that retunes the playing stream immediately and remembers the choice across restarts. Requires Android 17 (API 37) or later on an arm64 device.",
+      "description": "A speciality patch that can be used along side other community patches, Detunes playback to A4 = 432 Hz (about -32 cents) without changing tempo. Spotify's own AAudio stream is retuned through a native hook that ships in this patch: at runtime it locates Spotify's audio engine, patches its dlsym slot and intercepts the AAudio stream, so no fixed offsets, class names or library paths are baked in. Adds a small 432 / 440 toggle to the now-playing screen that retunes the playing stream immediately and remembers the choice across restarts. Requires Android 17 (API 37) or later on an arm64 device.",
       "default": false,
       "category": null,
       "compatiblePackages": [

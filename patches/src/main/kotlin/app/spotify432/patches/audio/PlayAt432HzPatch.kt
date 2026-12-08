@@ -18,7 +18,8 @@ import app.spotify432.patches.shared.Constants.COMPATIBILITY_SPOTIFY
 @Suppress("unused")
 val playAt432HzPatch = patch(
     name = "Play at 432 Hz",
-    description = "Detunes playback to A4 = 432 Hz (about -32 cents) without changing tempo. " +
+    description = "A speciality patch that can be used along side other community patches, " +
+        "Detunes playback to A4 = 432 Hz (about -32 cents) without changing tempo. " +
         "Spotify's own AAudio stream is retuned through a native hook that ships in this " +
         "patch: at runtime it locates Spotify's audio engine, patches its dlsym slot and " +
         "intercepts the AAudio stream, so no fixed offsets, class names or library paths are " +

@@ -5,7 +5,8 @@ Retunes Spotify's playback to A4 = 432 Hz (−31.8 cents, tempo unchanged) and a
 playing and remembers the choice across restarts.
 
 Everything ships **inside the patch bundle**: patching and signing in Morphe Manager is all
-you need. There is no separate repackaged APK to download.
+you need. There is no separate repackaged APK to download — the project publishes patches
+only, never prebuilt APKs.
 
 - Patch bundle: `patches/build/libs/patches-<version>.mpp` (also published as a release asset)
 - Build/update notes for maintainers: [UPDATING.md](UPDATING.md)
@@ -92,10 +93,6 @@ Nothing is patched on disk and no address, offset or absolute library path is ha
    versions above), patch, install.
 4. Uninstalling the Play Store build first is required once: the patched APK is signed with a
    different key. Turn off Play Store auto-updates for Spotify afterwards.
-
-Prebuilt patched APKs for the verified versions (9.2.8.2978, 9.2.6.2785) are attached to the
-release if you would rather not patch yourself — they are the same result, just already
-signed with this project's key.
 
 ## Using it together with other Spotify patches
 
@@ -202,7 +199,7 @@ uninstall, which also clears Spotify's data, so you have to log in again:
 
 ```bash
 adb uninstall com.spotify.music
-adb install Spotify-432Hz-patched-9.2.6.2785.apk
+adb install <the APK you patched>.apk
 ```
 
 Upgrading to a newer patched build (`9.2.4.2644` → `9.2.8.2978`) needs none of this and keeps
