@@ -67,9 +67,16 @@ row — `com.spotify.music:id/revised_template_overlay_footer`, the row that hol
 device/connect icon on the left and the share and queue icons on the right. The label is a
 child of that row, so it draws and scrolls with Spotify's own buttons instead of floating
 over the lyrics and recommendation cards, and it matches them: plain white
-`sans-serif-medium` text at 20 sp (measured just under the 24 dp icons), no background, no
-elevation, a borderless ripple on tap, 56 dp in from the row's start (just right of the
-48 dp device icon) and vertically centred on the share/queue icon line.
+`sans-serif-medium` text at 20 sp (measured just under the 24 dp icons), no background and
+no elevation — so no Android ripple or glow, which looked wrong on a text label — 56 dp in
+from the row's start (just right of the 48 dp device icon) and vertically centred on the
+share/queue icon line.
+
+`PitchToggle$Touch` handles the press instead of the default click: the label dims to 55 %
+while it is held and toggles on release, the way Spotify's own controls react. It consumes
+the gesture, so a press on the chip can never reach the `video_surface` frame that Spotify
+lays under the player controls — that surface treats a tap as "show/hide the controls",
+which looked like the beat-reactive video jumping to full screen.
 
 Tapping it retunes the stream that is playing right now through `libaaudio432.so` (JNI
 `setPitchNative`) — no restart, no re-pause — and flips the label. The choice is stored as a
